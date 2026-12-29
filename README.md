@@ -22,8 +22,11 @@ show how a model used this interface on 23 tasks.
 ## Why SQL?
 
 A release manifest lists 30 files to migrate. The agent changed 30 files.
-**Did it change the right 30?** It could have missed a worker and edited a
-test instead. Counting writes would hide both mistakes.
+**Did it change the right 30?** Suppose the agent selected files with
+`*.js`. It missed `worker.mjs` and edited `api.test.js` by mistake.
+Counting writes would hide both errors.
+
+![Of the 30 target paths and 30 changed paths, 29 overlap. Only worker.mjs was missed and only api.test.js was changed outside the release.](docs/images/scope.svg)
 
 The agent can turn the manifest into a table of paths called `targets`.
 It can also compare the files before and after the edit to build a second
@@ -67,6 +70,19 @@ An **agent harness** is the software that connects a model to its tools
 and feeds the results back into the conversation. Pi provides that loop.
 You keep your model and provider. The extension changes how the model
 interacts with the workspace.
+
+In the [30-file example](#why-sql), the model can ask for just the
+exceptions. Both sets of 30 paths stay in the DuckDB session. Pi returns
+two rows to the model, one for each file that needs attention.
+
+```mermaid
+flowchart TB
+    M[Model] -->|"sql({ query })"| R["Pi + pi-rel"]
+    R -->|2 exceptions| M
+    R -->|Compare sets| D[(DuckDB session)]
+    D -->|2 rows| R
+    R <-->|Read and write| F[Text files]
+```
 
 | Participant | Role in the migration |
 | --- | --- |

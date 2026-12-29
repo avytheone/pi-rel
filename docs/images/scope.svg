@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="896" height="448" viewBox="0 0 640 320"
+     role="img" aria-labelledby="title description" lang="en">
+  <title id="title">Thirty targets, thirty changes, two exceptions</title>
+  <desc id="description">DuckDB compares two sets of file paths. They share 29 paths.
+    The edit missed worker.mjs and changed api.test.js outside the intended scope.</desc>
+  <style>
+    text { text-anchor: middle; font-family: system-ui, sans-serif; fill: #f5f7fb }
+    .gold { fill: #ffcf61 }
+    .blue { fill: #9ebbff }
+    .set { font-size: 25px; font-weight: 650 }
+    .count { font-size: 48px; font-weight: 700; font-variant-numeric: tabular-nums }
+    .label { font-size: 21px; font-weight: 500 }
+    .path { font: 600 23px ui-monospace, 'SFMono-Regular', Consolas, monospace }
+    /* All labels stay visible even when a viewer freezes the first frame. */
+    @media (prefers-reduced-motion: no-preference) {
+      .left rect { animation: highlight 1s .1s ease-in-out }
+      .right rect { animation: highlight 1s .45s ease-in-out }
+      .common rect { animation: highlight 1s .95s ease-in-out }
+      .result rect { animation: highlight 1.2s 1.6s ease-in-out }
+      @keyframes highlight {
+        50% { stroke: #f5f7fb; stroke-width: 3px }
+      }
+    }
+  </style>
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r=".8" fill="#435476"/>
+    </pattern>
+    <linearGradient id="shared">
+      <stop stop-color="#ffcf61" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#9ebbff" stop-opacity=".14"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="640" height="320" rx="18" fill="#0e1625"/>
+  <rect width="640" height="320" rx="18" fill="url(#dots)" opacity=".42"/>
+
+  <!-- Each side has thirty members. Counts label the three disjoint regions. -->
+  <g class="left">
+    <text class="set gold" x="170" y="46">30 targets</text>
+    <rect x="34" y="66" width="358" height="132" rx="66"
+          fill="#ffcf61" fill-opacity=".09" stroke="#ffcf61" stroke-width="1.8"/>
+    <text class="count gold" x="145" y="137">1</text>
+    <text class="label" x="145" y="170">missed</text>
+  </g>
+  <g class="right">
+    <text class="set blue" x="470" y="46">30 changed</text>
+    <rect x="248" y="66" width="358" height="132" rx="66"
+          fill="#9ebbff" fill-opacity=".09" stroke="#9ebbff" stroke-width="1.8"/>
+    <text class="count blue" x="495" y="137">1</text>
+    <text class="label" x="495" y="170">unexpected</text>
+  </g>
+  <g class="common">
+    <rect x="248" y="66" width="144" height="132" rx="66" fill="url(#shared)" stroke="transparent"/>
+    <text class="count" x="320" y="137">29</text>
+    <text class="label" x="320" y="170">in both</text>
+  </g>
+
+  <!-- Only the two one-sided differences need to go back to the model. -->
+  <g fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#ffcf61" d="M145 199V232m-6-6 6 6 6-6"/>
+    <path stroke="#9ebbff" d="M495 199V232m-6-6 6 6 6-6"/>
+  </g>
+  <g class="result">
+    <rect x="34" y="241" width="222" height="54" rx="10" fill="#302b24" stroke="#846835"/>
+    <text class="path gold" x="145" y="275">worker.mjs</text>
+    <rect x="384" y="241" width="222" height="54" rx="10" fill="#1e2c47" stroke="#516d9f"/>
+    <text class="path blue" x="495" y="275">api.test.js</text>
+  </g>
+</svg>
