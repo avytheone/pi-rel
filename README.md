@@ -1,12 +1,23 @@
 # pi-rel
 
-**One tool. One table of files. One DuckDB session across tool calls.**
+**Can a coding agent interact with its environment through a relational model?**
 
-[Why SQL?](#why-sql) · [Try it](#try-it) · [A set-first edit](#a-set-first-edit) · [Traceability](#traceability) · [Optimization](#optimization) · [Future work](#where-we-want-to-take-this) · [Benchmark](#benchmark) · [Contributing](#contributing)
+We're exploring whether SQL can serve as a general interface between an
+agent and its environment. Our hypothesis is that if an agent can query
+its observations, plans and results as tables, it can make fewer mistakes,
+use fewer tokens and leave work that's easier to review.
 
-`pi-rel` is an experimental [Pi](https://pi.dev/) extension. It gives a coding
-agent a single tool, `sql({ query })`, and presents the working directory as a
-DuckDB table called `files(path, content)`. Each row is a text file.
+**We start with files.** `pi-rel` is an experimental extension for
+[Pi](https://pi.dev/), a coding agent that runs in your terminal.
+You describe the task in plain language. **The model writes the SQL.**
+It gets one tool, `sql({ query })`, backed by [DuckDB](https://duckdb.org/),
+an embedded database. Each text file is a row in `files(path, content)`.
+
+You can try it today in a small directory of text files, without
+subdirectories. If you build agents, the [recorded runs](#what-the-agent-actually-did)
+show how a model used this interface on 23 tasks.
+
+[Try it](#try-it) · [Walk through an edit](#a-set-first-edit) · [Inspect a trace](#traceability) · [See the results](#benchmark) · [Explore the research questions](#where-we-want-to-take-this)
 
 ## Why SQL?
 
@@ -14,45 +25,87 @@ A release manifest lists 30 files to migrate. The agent changed 30 files.
 **Did it change the right 30?** It could have missed a worker and edited a
 test instead. Counting writes would hide both mistakes.
 
-**Set-first** means the agent defines the whole group of files before it
-edits any of them. It can reuse that selection to preview a change, apply it
-and check the result. The same queries work for two files or two hundred.
+The agent can turn the manifest into a table of paths called `targets`.
+It can also compare the files before and after the edit to build a second
+table called `changed`. In SQL, `EXCEPT` keeps the rows in the first result
+that are missing from the second. A reviewer can ask two precise questions.
 
-| Question the agent needs to answer | Relational operation |
+| Question | Query |
 | --- | --- |
-| Which files belong to this release? | Turn the manifest into a table of target paths. |
-| What would a filename pattern miss? | Subtract the matching paths from the targets with `EXCEPT`. |
-| What should each file look like? | `JOIN` the targets with a snapshot and compute the expected text. |
-| What still needs attention? | Compare expected and actual contents and return only mismatches. |
+| What did the agent miss? | `SELECT path FROM targets EXCEPT SELECT path FROM changed` |
+| What did it touch outside the agreed scope? | `SELECT path FROM changed EXCEPT SELECT path FROM targets` |
 
-A shell script can do this too. We chose SQL because each query can return
-a table the next query can use. The agent can name its selection `targets(path)`.
-If compiler diagnostics later replace the manifest as the source of targets,
-only the selection query needs to change. As long as it returns one row per
-path, **the edit and verification queries stay the same**.
+That is what we mean by **set-first**. Define the scope of the operation,
+apply a rule to the set, then check the result against the original scope.
+The same queries work for two files or two hundred. The
+[walkthrough](#a-set-first-edit) also checks for files where the path is
+right but the new text is wrong.
 
-Why make SQL the **only** tool? If the agent can always fall back to a shell,
-it's hard to tell how far SQL can take it.
+### What the agent gains
+
+A shell script can answer both questions. What interests us about SQL is
+that **each answer is a table the next step can use**. This changes how an
+agent can approach a task.
+
+- **Compose steps.** If the agent gets the affected paths from compiler
+  diagnostics, only the selection query needs to change. The edit and the
+  checks can keep using `targets(path)`.
+- **Keep working state outside the conversation.** The model can refer to
+  `targets` by name on its next call. DuckDB holds the full snapshot, and
+  the model can ask for just the files that need another decision.
+- **Review a change before applying it.** A reviewer can inspect the selected
+  paths and the proposed text separately. If the selection is wrong, the
+  agent can revise it before writing a file.
+
+These properties are most interesting when a task involves many related
+objects, repeated checks or a decision that depends on several sources.
+For a one-line fix in a known file, writing SQL may just add work.
+
+## How it works
+
+An **agent harness** is the software that connects a model to its tools
+and feeds the results back into the conversation. Pi provides that loop.
+You keep your model and provider. The extension changes how the model
+interacts with the workspace.
+
+| Participant | Role in the migration |
+| --- | --- |
+| You | Specify the release and the change you want. |
+| The model | Writes the SQL to select files, make the edit and check the result. |
+| Pi | Sends the task to your model, dispatches tool calls and returns the results. |
+| `pi-rel` | Loads files, runs the SQL through DuckDB and writes file changes to disk. |
+| DuckDB | Holds the snapshot, evaluates the replacement rule and compares sets of rows. |
+
+The [extension](src/index.ts) activates `sql` and supplies a short system
+prompt unless you provide your own. The first call loads eligible files into
+an in-memory database. Temporary tables survive across calls in that session.
+File edits survive exit.
+
+The model can still read one file at a time or choose a poor rule. Watching
+which strategy it actually picks is part of the experiment.
 
 ### Freehand as a reference point
 
 [Freehand](https://github.com/microsoft/FreeHand) from Microsoft Research
-gives the model one `bash` tool and lets it decide what to keep in context.
-We share Freehand's preference for a single general-purpose tool. A DuckDB
-session lets us explore a related question. **What needs to enter the
-model's context in the first place?** The agent can ask DuckDB to check
-every row, then take a closer look at the exceptions.
+gives the model a single `bash` tool and lets it decide what to keep in
+context. We share the one-tool idea and ask a related question.
+**What needs to enter the model's context in the first place?**
 
-Our goal is to **match or exceed Freehand's success rate at a lower cost
-per verified solution**, using fewer tokens along the way. A fair comparison
-would use the same model, tasks and independent checks. We haven't run that
-comparison yet. The Bash entry in our [benchmark](#benchmark) uses Pi's
-built-in tool.
+Giving the agent only SQL lets us see how far it can get without switching
+to the shell. One performance target is to **match or exceed Freehand's success
+rate at a lower cost per verified solution** on the same tasks, with the same
+model and independent checks. We haven't run that comparison yet. The Bash
+entry in our [benchmark](#benchmark) uses Pi's built-in tool.
+
+Even at equal cost, we'd like to know whether the agent misses fewer files,
+makes fewer unintended changes or leaves a record that's easier to check.
 
 ## Try it
 
-Use [Pi](https://pi.dev/) with a configured model, Node.js 24+, Git and npm.
-This creates a disposable directory and loads the extension from GitHub.
+If you're new to Pi, follow the [Pi quickstart](https://docs.earendil.com/pi/latest/quickstart)
+to install it and connect a model. You'll also need Node.js 24+, Git and npm.
+The following commands create a disposable directory and load the extension
+from GitHub.
 
 ```sh
 mkdir pi-rel-demo && cd pi-rel-demo && {
@@ -91,17 +144,12 @@ also controls the tool list, isolate this one with
 > only handles small, flat directories. It does not sandbox the Pi process.
 > Review [limits and host access](#limits-and-host-access) first.
 
-## How it works
-
-Pi keeps your model and provider. The extension activates `sql` and supplies a
-short relational prompt unless you provide your own system prompt. The first
-query loads the working directory into an in-memory DuckDB database. Temporary
-objects survive tool calls within the session. File edits survive exit.
-
 ## A set-first edit
 
-Here is one way the agent can solve the [example above](#try-it). Each SQL
-block can be a separate tool call in the same session.
+Here is one way the model could solve the [demo](#try-it). Each SQL block
+can be a separate tool call in the same session. This is a worked example.
+The [recorded runs](#what-the-agent-actually-did) show what the model chose
+to do on the benchmark.
 
 ### 1. Freeze the scope
 
@@ -150,6 +198,10 @@ ORDER BY issue;
 Compute the new text for each target. Only paths in `planned` participate in
 the update. The agent writes the replacement rule once.
 
+**Want to review the plan first?** Ask the agent to run just the first
+statement and show the result of `SELECT * FROM planned ORDER BY path`.
+The `UPDATE` writes to disk. There is no built-in approval step.
+
 ```sql
 CREATE TEMP TABLE planned AS
 SELECT path, replace(content, '"sdk-v1"', '"sdk-v2"') AS content
@@ -184,8 +236,9 @@ SELECT * FROM exceptions ORDER BY path;
 ```
 
 The example returns no exceptions. The tables `original` and `planned` hold
-the initial files and intended edits. The views follow later changes to
-`files`, so the agent can rerun the last `SELECT` after a correction.
+the initial files and intended edits. A view is a saved query. When the
+agent asks for `exceptions` again, DuckDB compares the latest session state
+against the same plan.
 
 This checks the session against its own plan. A flawed plan can still pass.
 Run a build or test separately to verify that the new import works.
@@ -279,32 +332,16 @@ These bytes measure one reply. The model also spends tokens writing SQL
 and may need follow-up calls. We care about total tokens, requests, elapsed
 time and cost per verified solution across the whole task.
 
-## Where we want to take this
-
-An agent fixes a bug, runs the tests, then edits a shared helper. The tests
-passed on the previous version. **Which tests need to run again?**
-
-We want to record the input paths and content hashes for each test when it
-passes. With one row per `(test_id, path)` and a non-null `digest`, the same
-set comparison finds tests whose inputs were added, removed or changed.
-
-```sql
-SELECT DISTINCT test_id
-FROM current_inputs c FULL JOIN last_passing_inputs p USING (test_id, path)
-WHERE c.digest IS DISTINCT FROM p.digest
-ORDER BY test_id;
-```
-
-These two tables are a proposal. Today `pi-rel` exposes files and optional
-command results. If the harness cannot account for dependencies such as
-environment settings or generated inputs, it should run the full suite.
-
 ## Benchmark
 
-We ran **23 tasks twice** with GPT-6.3 Astra on high reasoning effort. Each
-configuration exposed one tool. The SQL runs kept `CALL bash()` disabled. On the
-three multi-file tasks, the agent could run a local test script through
-`CALL run_checks()`. Independent checks evaluated the resulting files.
+We ran **23 small tasks twice** with GPT-6.3 Astra on high reasoning effort.
+Each configuration gave the model one tool in Pi. With SQL the model
+queried DuckDB. With CodeMode it wrote JavaScript to call file operations.
+With Bash it ran shell commands.
+
+In the SQL runs, `CALL bash()` was disabled. On the three multi-file tasks,
+the model could run a local test script through `CALL run_checks()`.
+Independent checks evaluated the resulting files in every configuration.
 
 | Tool | Passed | Model requests | Output tokens | Total cost (RUB) |
 | --- | ---: | ---: | ---: | ---: |
@@ -317,6 +354,8 @@ Six unusually long Bash generations explain much of the difference. Removing
 those six matched comparisons reduces the gap to **10.6%**. All three tools
 passed every task, so this experiment cannot rank their coding quality.
 
+### What the agent actually did
+
 On [`04-overlap`](bench/cases.json#L29-L37), the agent had to fix a JavaScript
 function so intervals that only touch at an endpoint count as disjoint. In
 [round one](results/traces.json#L299-L328), the agent used DuckDB to compare
@@ -324,7 +363,82 @@ two ways of expressing the rule across **225 interval pairs**. The check
 returned one row, `{"cases":"225","mismatches":"0"}`. A separate verifier
 ran the edited JavaScript.
 
+The [124 SQL tool calls](results/traces.json) also show how often the model
+used the features in our walkthrough. It created a temporary table in **4 of
+46 attempts**. All four were among the six multi-file attempts, and each
+saved `smoke.mjs` for later restoration. None of the recorded queries
+created a view or used `EXCEPT`.
+
+A single query can still operate on a whole set of rows. These runs show
+that the model could solve the tasks through SQL. They leave open how
+often it benefits from saving intermediate results between calls.
+The [tool descriptions and available checks](RESULTS.md#what-was-controlled)
+also differed, so we can't attribute the cost gap to SQL alone.
+
 [Read the analysis](RESULTS.md) · [Inspect the runs](results/runs.csv) · [Download the interactive report](https://github.com/avytheone/pi-rel/raw/refs/heads/main/results/Rel-Astra.html)
+
+## Where we want to take this
+
+The file table is the first test of a broader idea. If the agent can
+combine observations, intended actions and evidence about outcomes, it
+can decide what still needs work by querying the differences between them.
+
+| Scope | Question | Evidence the agent could combine |
+| --- | --- | --- |
+| Files in one session **(available today)** | Did the edit reach exactly the intended files? | `files`, a saved target set and a snapshot |
+| Tools in a workspace **(proposed)** | Which compiler errors are new in files I touched? | Diagnostics before and after the edit, joined to changed paths |
+| Memory across sessions **(proposed)** | Which fixes still need verification after a restart? | Saved plans, versioned writes and check results |
+| Several agents **(proposed)** | Has anyone already checked the revision I'm about to test? | Shared observations keyed by revision, test and environment |
+
+### A proposed experiment in test selection
+
+An agent fixes a bug, runs the tests, then edits a shared helper. The tests
+passed on the previous version. **Which tests need to run again?**
+
+Imagine keeping two tables of test inputs. One describes the current
+workspace. The other records what each test used when it last passed. Each
+row identifies a test, a file it depends on and a hash of the file contents.
+If two tests use the helper and a third is independent, a change to that
+helper should flag exactly the first two.
+
+```sql
+SELECT DISTINCT test_id
+FROM current_inputs c FULL JOIN last_passing_inputs p USING (test_id, path)
+WHERE c.digest IS DISTINCT FROM p.digest
+ORDER BY test_id;
+```
+
+These two tables are hypothetical. The comparison catches added, removed
+or changed inputs if the records are complete and the hashes are non-null.
+If the harness cannot account for generated files, environment settings or
+other dependencies, it should run the full suite.
+
+### Beyond the working directory
+
+Consider an agent supervising a deployment. Thirty services should run a
+new release. Thirty services report success. **Were they the right 30?**
+The agent could compare the intended rollout with the services observed
+running that version. The two `EXCEPT` queries from the opening example
+still work with service IDs in place of paths.
+
+A useful report is only the first step. Before a future harness could act
+on it, we'd need to decide who may deploy, how two agents claim work and
+what happens after a timeout. Rolling back a database transaction cannot
+undo a deployment.
+
+### How we would measure progress
+
+| Hypothesis | What to measure |
+| --- | --- |
+| Agents stay within the requested scope. | Count missed targets, unintended writes and incorrect edits against an independent specification. |
+| Agents use context more efficiently. | Compare total input and output tokens, follow-up calls, elapsed time and cost per verified solution at comparable pass rates. |
+| People can review an agent's work more easily. | Give reviewers the same task and ask them to find an out-of-scope edit or an outdated test result. Measure accuracy and time. |
+| Steps are easier to reuse. | Replace a manifest with compiler diagnostics. Count how many downstream queries and checks must change. |
+
+One experiment we'd welcome is a migration with two hidden scope errors
+and a growing number of files. Give every agent the same task and checks.
+Let the model choose its own strategy. Can it keep finding both mistakes
+without sending every file through the conversation?
 
 ## Limits and host access
 
