@@ -1,0 +1,28 @@
+{
+  "name": "pi-rel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A Pi harness with DuckDB SQL as its only tool",
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@duckdb/node-api": "2.0.1-r.2"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.9.0",
+    "typebox": "1.3.27"
+  },
+  "scripts": {
+    "link:local": "node scripts/link-local.mjs",
+    "test": "node bench/tests.mjs && node bench/data-test.mjs && node bench/smoke.mjs && node bench/launch-test.mjs"
+  }
+}

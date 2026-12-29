@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+if [[ $# -ne 2 ]]; then echo 'Usage: pi-rel provider/model "task"' >&2; exit 2; fi
+exec "$root/node_modules/.bin/pi" --no-extensions -e "$root" \
+  --no-mcp --no-skills --no-context-files --no-prompt-templates --no-themes --no-session \
+  --model "$1" --thinking "${REL_THINKING:-high}" -p -- "$2"

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.duckdb
+*.duckdb.wal
+*.duckdb.tmp/
+.env*
+*.key
+live*/
+private*/
+/to-import/
+/.pi/extensions/pi-rel

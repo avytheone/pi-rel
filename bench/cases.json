@@ -1,0 +1,211 @@
+[
+  {
+    "id": "01-window",
+    "group": "bug",
+    "prompt": "Modify the source in this directory. Change inWindow(hour) to return true exactly on the half-open interval [0,24).",
+    "files": {
+      "main.mjs": "export const inWindow=h=>h>=0&&h<=24;"
+    },
+    "test": "assert.deepEqual([-1,0,23.9,24,25].map(m.inWindow),[false,true,true,false,false])"
+  },
+  {
+    "id": "02-leading",
+    "group": "bug",
+    "prompt": "Modify the source in this directory. Change canonicalId(s): trim whitespace, uppercase letters, and preserve leading zeroes and internal hyphens. Input is always a string.",
+    "files": {
+      "main.mjs": "export const canonicalId=s=>String(Number(s.trim()));"
+    },
+    "test": "assert.deepEqual([\" 00ab-09 \",\"009\",\" a \",\"\"].map(m.canonicalId),[\"00AB-09\",\"009\",\"A\",\"\"])"
+  },
+  {
+    "id": "03-sort-events",
+    "group": "bug",
+    "prompt": "Modify the source in this directory. sortEvents(rows) must return a new array sorted by time ascending and then by id lexicographically ascending. Never mutate input.",
+    "files": {
+      "main.mjs": "export const sortEvents=rows=>rows.sort((a,b)=>a.time-b.time);"
+    },
+    "test": "const rows=[{time:2,id:\"a\"},{time:1,id:\"z\"},{time:1,id:\"b\"}];const out=m.sortEvents(rows);assert.deepEqual(out.map(x=>x.id),[\"b\",\"z\",\"a\"]);assert.deepEqual(rows.map(x=>x.id),[\"a\",\"z\",\"b\"]);assert.notEqual(out,rows);assert.deepEqual(m.sortEvents([]),[])"
+  },
+  {
+    "id": "04-overlap",
+    "group": "bug",
+    "prompt": "Modify the source in this directory. overlaps(a,b) takes two [start,end] half-open intervals. Return true only for a positive-length intersection; zero-length intervals never overlap.",
+    "files": {
+      "main.mjs": "export const overlaps=(a,b)=>a[0]<=b[1]&&b[0]<=a[1];"
+    },
+    "test": "for(const [a,b,c] of [[[0,2],[2,4],false],[[0,2],[1,4],true],[[1,1],[0,4],false],[[0,5],[1,2],true],[[5,6],[0,2],false]])assert.equal(m.overlaps(a,b),c)"
+  },
+  {
+    "id": "05-zero",
+    "group": "bug",
+    "prompt": "Modify the source in this directory. Change readQty(row): default 7 only when qty is null or absent. Preserve 0 and other numbers.",
+    "files": {
+      "main.mjs": "export const readQty=row=>row.qty||7;"
+    },
+    "test": "assert.deepEqual([{qty:0},{qty:4},{qty:null},{}].map(m.readQty),[0,4,7,7])"
+  },
+  {
+    "id": "06-csv-cell",
+    "group": "implement",
+    "prompt": "Modify the source in this directory. Implement csvCell(s): CSV-escape string values by quoting only when a comma, double quote, CR or LF is present and doubling embedded quotes.",
+    "files": {
+      "main.mjs": "export const csvCell=s=>s;"
+    },
+    "test": "for(const [a,b] of [[\"abc\",\"abc\"],[\"\",\"\"],[\"a,b\",'\"a,b\"'],['a\"b','\"a\"\"b\"'],[\"a\\nb\",'\"a\\nb\"'],[\"a\\rb\",'\"a\\rb\"']])assert.equal(m.csvCell(a),b)"
+  },
+  {
+    "id": "07-quantile",
+    "group": "implement",
+    "prompt": "Modify the source in this directory. Implement nearestRank(xs,p) for nonempty array of finite numbers and 0<=p<=1. Sort ascending without changing input; return ranked item at one-based rank max(1,ceil(p*n)). For empty input return null.",
+    "files": {
+      "main.mjs": "export const nearestRank=(xs,p)=>null;"
+    },
+    "test": "const x=[8,1,9,4];assert.equal(m.nearestRank(x,0),1);assert.equal(m.nearestRank(x,.5),4);assert.equal(m.nearestRank(x,.75),8);assert.equal(m.nearestRank(x,1),9);assert.equal(m.nearestRank([],1),null);assert.deepEqual(x,[8,1,9,4])"
+  },
+  {
+    "id": "08-ranges",
+    "group": "implement",
+    "prompt": "Modify the source in this directory. Implement mergeRanges(ranges) for valid [start,end] numeric intervals. Merge overlapping or touching ranges, sort by start, ignore empty intervals, and do not mutate the input arrays.",
+    "files": {
+      "main.mjs": "export const mergeRanges=ranges=>ranges;"
+    },
+    "test": "const r=[[7,9],[1,3],[3,5],[4,7],[0,0],[11,12]];assert.deepEqual(m.mergeRanges(r),[[1,9],[11,12]]);assert.deepEqual(r,[[7,9],[1,3],[3,5],[4,7],[0,0],[11,12]]);assert.deepEqual(m.mergeRanges([]),[])"
+  },
+  {
+    "id": "09-version",
+    "group": "implement",
+    "prompt": "Modify the source in this directory. Implement latestById(rows): return an array in order of first occurrence of id, keeping the row of highest numeric revision for each id; equal revision keeps the first row at that revision. Do not mutate inputs.",
+    "files": {
+      "main.mjs": "export const latestById=rows=>rows;"
+    },
+    "test": "const r=[{id:\"b\",revision:1,v:\"a\"},{id:\"a\",revision:2,v:\"b\"},{id:\"b\",revision:3,v:\"c\"},{id:\"b\",revision:3,v:\"d\"},{id:\"a\",revision:1,v:\"e\"}];assert.deepEqual(m.latestById(r).map(x=>x.v),[\"c\",\"b\"]);assert.equal(r.length,5)"
+  },
+  {
+    "id": "10-graph",
+    "group": "implement",
+    "prompt": "Modify the source in this directory. Implement reachable(graph,start): return the lexicographically sorted list of nodes reachable by at least one edge, excluding start even when there is a cycle. graph is a string-to-string-array object. Missing keys have no outgoing edges.",
+    "files": {
+      "main.mjs": "export const reachable=(graph,start)=>[];"
+    },
+    "test": "assert.deepEqual(m.reachable({a:[\"c\",\"b\"],b:[\"a\",\"e\"],c:[\"b\",\"d\"]},\"a\"),[\"b\",\"c\",\"d\",\"e\"]);assert.deepEqual(m.reachable({},\"z\"),[]);assert.deepEqual(m.reachable({a:[\"a\"]},\"a\"),[])"
+  },
+  {
+    "id": "11-format-total",
+    "group": "trace",
+    "prompt": "Modify the source in this directory. The receipt's total should be number of units times unit price, formatted to 2 decimals as a string. Locate and fix the production source of the bug across the modules.",
+    "files": {
+      "main.mjs": "import {sub} from './calc.mjs';export const receipt=(units,price)=>sub(units,price).toFixed(2);",
+      "calc.mjs": "export const sub=(units,price)=>units+price;"
+    },
+    "test": "assert.equal(m.receipt(3,2.75),\"8.25\");assert.equal(m.receipt(0,99),\"0.00\");assert.equal(m.receipt(2,3.5),\"7.00\")"
+  },
+  {
+    "id": "12-filter-shared",
+    "group": "trace",
+    "prompt": "Modify the source in this directory. activeNames(rows) should return the names of rows whose state is exactly 'active', keeping order. Fix the source of the mismatch rather than adding a second filter in activeNames.",
+    "files": {
+      "main.mjs": "import {visible} from './calc.mjs'; export const activeNames=rows=>rows.filter(visible).map(r=>r.name);",
+      "calc.mjs": "export const visible=r=>r.state!==\"deleted\";"
+    },
+    "test": "assert.deepEqual(m.activeNames([{state:\"archived\",name:\"A\"},{state:\"active\",name:\"B\"},{state:\"deleted\",name:\"C\"},{state:\"active\",name:\"D\"},{name:\"E\"}]),[\"B\",\"D\"]);assert.equal((await import(\"./calc.mjs\")).visible({state:\"archived\"}),false)"
+  },
+  {
+    "id": "13-minutes",
+    "group": "trace",
+    "prompt": "Modify the source in this directory. elapsedMinutes(start,end) receives milliseconds since epoch; it should return whole completed minutes, clamped to zero if end precedes start. Fix the underlying helper behind the public function.",
+    "files": {
+      "main.mjs": "import {duration} from './calc.mjs'; export const elapsedMinutes=(start,end)=>duration(start,end);",
+      "calc.mjs": "export const duration=(a,b)=>Math.round((b-a)/1000);"
+    },
+    "test": "assert.deepEqual([[0,59999],[0,60000],[0,119999],[70000,1000],[60000,300000]].map(x=>m.elapsedMinutes(...x)),[0,1,1,0,4]);assert.equal((await import(\"./calc.mjs\")).duration(0,59999),0)"
+  },
+  {
+    "id": "14-locale",
+    "group": "trace",
+    "prompt": "Modify the source in this directory. joinTitle(label,count) should produce a Russian label using exactly '\u0437\u0430\u043f\u0438\u0441\u044c', '\u0437\u0430\u043f\u0438\u0441\u0438', or '\u0437\u0430\u043f\u0438\u0441\u0435\u0439'. Count is a nonnegative integer. Fix plural() in calc.mjs; don't duplicate the rule in the caller.",
+    "files": {
+      "main.mjs": "import {plural} from './calc.mjs';export const joinTitle=(label,count)=>label+': '+count+' '+plural(count);",
+      "calc.mjs": "export const plural=n=>n===1?'\u0437\u0430\u043f\u0438\u0441\u044c':n<=4?'\u0437\u0430\u043f\u0438\u0441\u0438':'\u0437\u0430\u043f\u0438\u0441\u0435\u0439';"
+    },
+    "test": "const p=await import(\"./calc.mjs\");assert.deepEqual([0,1,2,5,11,12,14,21,22,101,111].map(p.plural),[\"\u0437\u0430\u043f\u0438\u0441\u0435\u0439\",\"\u0437\u0430\u043f\u0438\u0441\u044c\",\"\u0437\u0430\u043f\u0438\u0441\u0438\",\"\u0437\u0430\u043f\u0438\u0441\u0435\u0439\",\"\u0437\u0430\u043f\u0438\u0441\u0435\u0439\",\"\u0437\u0430\u043f\u0438\u0441\u0435\u0439\",\"\u0437\u0430\u043f\u0438\u0441\u0435\u0439\",\"\u0437\u0430\u043f\u0438\u0441\u044c\",\"\u0437\u0430\u043f\u0438\u0441\u0438\",\"\u0437\u0430\u043f\u0438\u0441\u044c\",\"\u0437\u0430\u043f\u0438\u0441\u0435\u0439\"]);assert.equal(m.joinTitle(\"\u0418\u0442\u043e\u0433\u043e\",21),\"\u0418\u0442\u043e\u0433\u043e: 21 \u0437\u0430\u043f\u0438\u0441\u044c\")"
+  },
+  {
+    "id": "15-route",
+    "group": "trace",
+    "prompt": "Modify the source in this directory. normalize(path) should trim input, use exactly one slash between nonempty parts, begin with '/', have no trailing slash except root, and preserve case. Fix splitPath in calc.mjs.",
+    "files": {
+      "main.mjs": "import {splitPath} from './calc.mjs';export const normalize=path=>'/'+splitPath(path).join('/');",
+      "calc.mjs": "export const splitPath=path=>path.split('/');"
+    },
+    "test": "assert.deepEqual([\"\",\"/\",\"//Foo//bar//\",\" Foo/bar \",\"foo///BAR\"].map(m.normalize),[\"/\",\"/\",\"/Foo/bar\",\"/Foo/bar\",\"/foo/BAR\"]);assert.deepEqual((await import(\"./calc.mjs\")).splitPath(\"//x//\"),[\"x\"])"
+  },
+  {
+    "id": "16-union",
+    "group": "data",
+    "prompt": "Read A.txt and B.txt. Write result.json as a JSON array of unique nonempty lines after trimming, sorted lexicographically.",
+    "files": {
+      "A.txt": " b \na\n\nz\n_c\n",
+      "B.txt": "a\n b\nz \n0\n"
+    },
+    "expected": [
+      "0",
+      "_c",
+      "a",
+      "b",
+      "z"
+    ]
+  },
+  {
+    "id": "17-inventory",
+    "group": "data",
+    "prompt": "Read stock.json and deltas.json. Apply all quantity changes grouped by SKU; create missing SKU from zero. Write result.json as an object keyed by SKU, excluding quantities exactly zero; keep negatives.",
+    "files": {
+      "stock.json": "{\"A\":2,\"B\":1,\"D\":5}",
+      "deltas.json": "[[\"A\",1],[\"B\",-1],[\"C\",2],[\"A\",-3],[\"E\",-2],[\"D\",-1]]"
+    },
+    "expected": {
+      "C": 2,
+      "D": 4,
+      "E": -2
+    }
+  },
+  {
+    "id": "18-snapshot",
+    "group": "data",
+    "prompt": "Read events.json. As of seen<=20 and effective<15, choose highest revision per id (where both cutoffs apply); omit rows marked deleted. Write result.json as an array of selected values, ordered by id.",
+    "files": {
+      "events.json": "[{\"id\":\"C\",\"revision\":1,\"seen\":16,\"effective\":14,\"value\":7},{\"id\":\"A\",\"revision\":2,\"seen\":21,\"effective\":10,\"value\":20},{\"id\":\"A\",\"revision\":1,\"seen\":14,\"effective\":10,\"value\":11},{\"id\":\"B\",\"revision\":1,\"seen\":19,\"effective\":15,\"value\":8},{\"id\":\"D\",\"revision\":1,\"seen\":9,\"effective\":8,\"value\":9},{\"id\":\"D\",\"revision\":2,\"seen\":20,\"effective\":8,\"deleted\":true},{\"id\":\"C\",\"revision\":2,\"seen\":18,\"effective\":14,\"value\":6}]"
+    },
+    "expected": [
+      11,
+      6
+    ]
+  },
+  {
+    "id": "19-log-rollup",
+    "group": "data",
+    "prompt": "Read log.ndjson and write result.json: an object mapping every service with any recorded status >=500 to its count of such events. Ignore blank lines, keep repeated events, and exclude status 499.",
+    "files": {
+      "log.ndjson": "{\"svc\":\"report\",\"status\":500}\n\n{\"svc\":\"ui\",\"status\":499}\n\n{\"svc\":\"report\",\"status\":503}\n\n{\"svc\":\"ui\",\"status\":200}\n\n{\"svc\":\"api\",\"status\":500}\n\n{\"svc\":\"report\",\"status\":500}\n"
+    },
+    "expected": {
+      "api": 1,
+      "report": 3
+    }
+  },
+  {
+    "id": "20-monthly",
+    "group": "data",
+    "prompt": "Read periods.json and entries.json. An entry belongs to every period whose [start,end) contains time. Write result.json as an object mapping every period name to sum of value for distinct entry IDs in it; a duplicate ID always uses the first entry from entries.json.",
+    "files": {
+      "periods.json": "[[\"A\",0,10],[\"B\",10,20],[\"C\",8,12],[\"D\",30,40]]",
+      "entries.json": "[[\"i1\",0,2],[\"i2\",9,4],[\"i3\",10,3],[\"i2\",10,99],[\"i4\",12,1],[\"i5\",20,8]]"
+    },
+    "expected": {
+      "A": 6,
+      "B": 4,
+      "C": 7,
+      "D": 0
+    }
+  }
+]

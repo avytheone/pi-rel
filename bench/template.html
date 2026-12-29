@@ -1,0 +1,94 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>pi-rel · Comparing SQL, Bash and CodeMode</title>
+<style>
+:root{color-scheme:light;--ink:#1f263e;--muted:#576178;--hr:#dbe1eb;--paper:#f6f7fb;--blue:#3855bd;--bash:#355975;--codemode:#99522b;--sql:#6242c5}*{box-sizing:border-box}
+body{font:15px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--paper);margin:0}main{max-width:1080px;margin:auto;padding:28px 28px 60px} header{border-bottom:1px solid var(--hr);display:flex;justify-content:space-between;padding-bottom:14px;gap:1em;flex-wrap:wrap}
+code,pre,.mono,header{font:13px/1.5 ui-monospace,'SFMono-Regular',Consolas,monospace}header{font-weight:600;letter-spacing:.04em}
+h1{letter-spacing:-.045em;font-size:clamp(30px,5vw,50px);line-height:1.07;margin:30px 0 12px}
+h2{letter-spacing:-.03em;font-size:23px;margin:29px 0 12px}h3{font-size:16px;margin:14px 0 7px}p{margin:7px 0;color:var(--muted);max-width:86ch}
+.controls{display:flex;gap:6px;flex-wrap:wrap;margin:22px 0 14px}button,select{font:inherit;color:inherit;background:#fff;border:1px solid var(--hr);border-radius:6px;padding:6px 12px;cursor:pointer}button:hover,select:hover{border-color:var(--blue)}
+button[aria-pressed=true]{background:var(--ink);color:white}button:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid #b6c8ff}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.card,.pane,details{background:white;border:1px solid var(--hr);border-radius:12px;overflow:hidden}
+.card{padding:16px 20px;border-top:3px solid var(--accent);font-variant-numeric:tabular-nums}
+.card b,.arm{color:var(--accent)}
+.big{font-size:clamp(22px,3.45vw,36px);font-weight:650;letter-spacing:-.03em;margin:4px 0}
+small,.note{color:var(--muted);font-size:13px}.track{height:6px;border-radius:4px;background:#eef0f6;margin:10px 0 8px}.track div{background:var(--accent);height:100%;border-radius:4px}
+.pane{overflow:auto;margin-top:14px}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:11px 14px;border-bottom:1px solid #ebedf3}th{font-size:12px;font-weight:570;color:var(--muted);background:#fdfdff}tr:last-child td{border:0}th:first-child,td:first-child{text-align:left}td:first-child{font-weight:610}
+tr:hover td{background:#f9faff}.link{color:var(--blue);font:13px ui-monospace,monospace;padding:0;background:none;border:none;text-decoration:underline;text-underline-offset:4px}
+.cheap{background:#f3f1ff;color:#4c329c;font-weight:650}.fail{color:#ad321f;font-weight:600}.below{margin-top:15px;font-size:15px}summary{cursor:pointer;font-weight:600;padding:12px 16px}details{margin:8px 0}details>div{padding:0 16px 14px}pre{padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f5fa;border-radius:8px;margin:6px 0;tab-size:2}pre.sql{background:#f4f1ff}
+aside{padding:12px 16px;background:#eeeffa;border-radius:8px;margin:20px 0}
+#inspect{scroll-margin:20px}#inspect h2{margin-top:0}#inspect{margin-top:26px}#selector{max-width:100%}
+@media(max-width:640px){main{padding:18px 12px 44px}.cards{gap:6px}.card{padding:10px 7px}.big{font-size:20px}.card small{font-size:11px}.card b{font-size:14px}button{font-size:13px;padding:6px 10px}td,th{font-size:12px;padding:10px 8px}.link{font-size:12px}header{font-size:11px}.detailcount{display:none}h2{font-size:20px}}
+</style><main>
+<header><span>PI-REL &nbsp;/&nbsp; BENCHMARK</span><span>ASTRA 6.3 &nbsp;·&nbsp; HIGH &nbsp;·&nbsp; PI 1.9.0</span></header>
+<h1>One tool per agent</h1>
+<p id="intro"></p><div class="controls" id="rounds"></div><div class="controls" id="filters" style="margin-top:0"></div><div id="cards" class="cards"></div>
+<p class="note">Each bar shows cost relative to the most expensive configuration in this selection. Shorter is cheaper.</p>
+<div class="pane"><table><thead><tr><th>Tool</th><th>Final replies</th><th>Requests</th><th>Calls</th><th>Errors</th><th>Input</th><th>Cached</th><th>Output</th><th>Median (s)</th><th>₽ / pass</th></tr></thead><tbody id="totals"></tbody></table></div>
+<aside id="take"></aside>
+<div id="patterns"></div><h2>Cost by task (RUB)</h2>
+<p class="note">The first number is the round. A × marks a failed check. Purple highlights the cheapest successful run. Select a task to inspect the calls and the model's answer.</p>
+<div class="pane"><table><thead><tr><th>Task</th><th>Bash</th><th>CodeMode</th><th>SQL</th><th class="detailcount">Requests B / C / S</th></tr></thead><tbody id="cost"></tbody></table></div>
+<section id="inspect"><h2>What Astra did</h2><select id="selector" aria-label="Task"></select><div id="trace"></div></section>
+<h2>How to read the results</h2>
+<p>Pi exposed one outer tool per run. Bash could use the shell and Node.js. CodeMode ran QuickJS with read and write. SQL edited a DuckDB table called files, with changes written to disk. On the three multi-file tasks, SQL and CodeMode could also run and temporarily edit the public smoke.mjs. Private checks ran only after the session ended.</p>
+<p>A pass means the files passed independent checks. Final replies count completed text answers. Requests are model requests; calls and errors count outer tool operations and failures reported by Pi, excluding nested CodeMode calls. Input includes cached tokens. Time includes Pi startup and API latency under concurrent load.</p>
+<p>Short tasks allowed 7 requests, 180 seconds and 4,096 output tokens per request. Multi-file tasks allowed 14 requests, 360 seconds and 3,072 tokens per request. All runs used Chat Completions with reasoning_effort=high. Tool descriptions and verification options differed, so the results compare whole configurations.</p>
+<p>Each tool had one usable attempt per task per round. “No long replies” excludes all three runs for a task in a round if any response reached 1,000 output tokens. This threshold was chosen after observing outliers, for sensitivity analysis only. Transport failures are billed separately. Fresh sessions do not measure learning across tasks. The sample is too small to establish a general advantage.</p>
+<h2>RouterAI billing</h2>
+<div id="billing"></div>
+</main>
+<script>
+const data=/*DATA*/;
+const {meta,traces,groups}=data,arms=['bash','codemode','sql'],names=['Bash','CodeMode','SQL'],labels={all:'All tasks',short:'Short',source:'Source code',data:'Data',multi:'Multi-file',trim:'No long replies'};
+const $=id=>document.getElementById(id), money=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),num=v=>v.toLocaleString('en-US'),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+let phase=0,current='all';const r=traces.filter(x=>x.usable&&meta.paired.includes(x.tag))
+function show(id,scroll=false){
+ $('selector').value=id;
+ $('trace').innerHTML=arms.map((a,i)=>{
+   const x=r.find(t=>t.tag===id&&t.arm===a);if(!x)return '';
+   const calls=x.calls.filter(c=>a!=='codemode'||c.code!==undefined||Object.keys(c).length===0).map(c=>c.query??c.code??c.command??'[Empty or unparsed arguments]')
+   return '<details '+(a==='sql'?'open':'')+'><summary>'+names[i]+' · '+money(x.rub)+' ₽ · '+x.requests+' requests · '+(x.verified?'passed':'failed')+'</summary><div>'+
+   calls.map((c,j)=>'<small>Call '+(j+1)+'</small><pre class="'+a+'">'+esc(c)+'</pre>').join('')+
+   x.events.filter(e=>e.error).map(e=>'<pre class="fail">'+esc(e.detail)+'</pre>').join('')+
+   '<h3>Model answer</h3><pre>'+esc(x.answer||x.stop)+'</pre>'+(x.check?'<h3>Independent check</h3><pre>'+esc(x.check)+'</pre>':'')+'</div></details>'
+ }).join('');
+ if(scroll)$('inspect').scrollIntoView()
+}
+function render(g){
+ current=g
+ $('rounds').innerHTML=[0,1,2].filter(i=>groups.some(x=>x.phase===i)).map(i=>'<button aria-pressed="'+(i===phase)+'" data-phase="'+i+'">'+(i?'Round '+i:'All rounds')+'</button>').join('')
+ const v=groups.filter(x=>x.group===g && x.phase===phase),keys=meta.paired.filter(k=>{if(phase && !k.startsWith(phase+' · '))return false;if(g==='trim')return !meta.flags.includes(k);const z=r.find(t=>t.tag===k).group;return g==='all'||(g==='source'?z!=='multi'&&z!=='data':g==='short'?z!=='multi':g===z)}).sort()
+ $('filters').innerHTML=Object.keys(labels).filter(x=>groups.some(t=>t.group===x&&t.phase===phase)).map(x=>'<button aria-pressed="'+(x===g)+'" data-filter="'+x+'">'+labels[x]+'</button>').join('')
+ $('cards').innerHTML=v.map((x,i)=>'<div class="card" style="--accent:var(--'+x.arm+')"><b>'+names[i]+'</b><div class="big">'+money(x.rub)+' ₽</div><div class="track"><div style="width:'+100*x.rub/Math.max(...v.map(y=>y.rub))+'%"></div></div><small>'+x.verified+' / '+x.n+' passed</small></div>').join('')
+ $('totals').innerHTML=v.map((x,i)=>'<tr><td style="color:var(--'+x.arm+')">'+names[i]+'</td>'+[x.finished,x.requests,x.tools,x.errors,x.input,x.cached,x.output,x.median_sec].map(y=>'<td>'+num(y)+'</td>').join('')+'<td>'+(x.rub_per_pass==null?'—':money(x.rub_per_pass))+'</td></tr>').join('')
+ const wins=[0,0,0]
+ $('cost').innerHTML=keys.map(k=>{
+  const t=arms.map(a=>r.find(x=>x.tag===k&&x.arm===a)),min=Math.min(...t.filter(x=>x.verified).map(x=>x.rub))
+  return '<tr><td><button class="link" data-key="'+esc(k)+'">'+esc(k)+'</button></td>'+t.map((x,i)=>{const win=x.verified&&x.rub===min;if(win)wins[i]++;return '<td class="'+(!x.verified?'fail':win?'cheap':'')+'">'+(x.verified?'':'× ')+money(x.rub)+'</td>'}).join('')+'<td class="detailcount">'+t.map(x=>x.requests).join(' / ')+'</td></tr>'
+ }).join('')
+ $('take').textContent='Cheapest successful runs out of '+keys.length+' comparisons: SQL '+wins[2]+', Bash '+wins[0]+', CodeMode '+wins[1]+'.'
+ const diffs=['bash','codemode'].map((base,i)=>{
+   const pairs=keys.map(k=>r.filter(t=>t.tag===k&&(t.arm==='sql'||t.arm===base))).filter(a=>a.length===2&&a.every(x=>x.verified))
+   if(!pairs.length)return ''
+   const delta=pairs.map(p=>p.find(x=>x.arm===base).rub-p.find(x=>x.arm==='sql').rub).sort((a,b)=>a-b)
+   const n=delta.length,med=(delta[Math.floor((n-1)/2)]+delta[Math.floor(n/2)])/2
+   const baseRub=pairs.reduce((t,p)=>t+p.find(x=>x.arm===base).rub,0)
+   const rel=delta.reduce((a,b)=>a+b,0)/baseRub*100
+   const both=[...new Set(pairs.map(p=>p[0].case))].filter(k=>pairs.filter(p=>p[0].case===k).length===2)
+   const twice=both.filter(k=>pairs.filter(p=>p[0].case===k).every(p=>p.find(x=>x.arm==='sql').rub<p.find(x=>x.arm===base).rub)).length
+   return '<tr><td>SQL / '+names[i]+'</td><td>'+delta.filter(x=>x>0).length+' / '+n+'</td><td>'+money(med)+' ₽</td><td>'+money(rel)+'%</td><td>'+(both.length?twice+' / '+both.length:'—')+'</td></tr>'
+ }).join('')
+ $('patterns').innerHTML='<h2>Paired comparisons</h2><p class="note">Only tasks where both tools passed. Savings equal the alternative’s cost minus the SQL cost. Percentages use the total cost of the alternative.</p><div class="pane"><table><thead><tr><th>Pair</th><th>SQL cheaper</th><th>Median savings</th><th>Savings</th><th>Cheaper in both rounds</th></tr></thead><tbody>'+diffs+'</tbody></table></div>'
+ $('selector').innerHTML=keys.map(k=>'<option>'+esc(k)+'</option>').join('')
+ show(keys.find(k=>k.endsWith('04-overlap'))||keys[0])
+}
+$('rounds').onclick=e=>{if(e.target.dataset.phase!==undefined){phase=Number(e.target.dataset.phase);render(groups.some(t=>t.phase===phase&&t.group===current)?current:'all')}}
+$('filters').onclick=e=>{if(e.target.dataset.filter)render(e.target.dataset.filter)}
+$('cost').onclick=e=>{if(e.target.dataset.key)show(e.target.dataset.key,true)}
+$('selector').onchange=e=>show(e.target.value)
+$('intro').textContent=new Set(r.map(t=>t.case)).size+' tasks, '+meta.paired.length+' matched comparisons. In each round, all three tools started with identical files and a fresh Pi session.'
+$('billing').innerHTML='<p>Comparable runs: '+money(meta.measured_rub)+' ₽. Other charges: '+money(meta.total_rub-meta.measured_rub)+' ₽. Total: '+money(meta.total_rub)+' ₽. Reconciled '+meta.reconciled+' of '+meta.requests+' requests by ID. Missing cost data: '+meta.unknown+'.</p>'+traces.filter(x=>!x.usable).map(x=>'<p class="note">'+esc(x.tag)+' · '+x.arm+' · '+money(x.rub)+' ₽ · '+esc(x.failure||x.stop)+'</p>').join('')
+render('all')
+</script></html>

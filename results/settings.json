@@ -1,0 +1,190 @@
+[
+  {
+    "model": "openai/gpt-6.3-astra",
+    "effort": "high",
+    "route": "chat/completions",
+    "cap": 1000,
+    "workers": 6,
+    "prices": {
+      "input": 0.00085251504,
+      "read": 4.2625752e-05,
+      "write": 0.0010656438,
+      "output": 0.0042625752
+    },
+    "pi": "1.9.0",
+    "duckdb": "2.0.1-r.2",
+    "cases": [
+      "01-window",
+      "04-overlap",
+      "07-quantile",
+      "09-version",
+      "12-filter-shared",
+      "14-locale",
+      "16-union",
+      "19-log-rollup",
+      "01-ledger",
+      "02-batches",
+      "03-rollup",
+      "02-leading",
+      "03-sort-events",
+      "05-zero",
+      "06-csv-cell",
+      "08-ranges",
+      "10-graph",
+      "11-format-total",
+      "13-minutes",
+      "15-route",
+      "17-inventory",
+      "18-snapshot",
+      "20-monthly"
+    ],
+    "short": {
+      "requests": 7,
+      "timeout": 180,
+      "maxTokens": 4096
+    },
+    "long": {
+      "requests": 14,
+      "timeout": 360,
+      "maxTokens": 3072
+    }
+  },
+  {
+    "model": "openai/gpt-6.3-astra",
+    "effort": "high",
+    "route": "chat/completions",
+    "cap": 90,
+    "workers": 1,
+    "prices": {
+      "input": 0.00085251504,
+      "read": 4.2625752e-05,
+      "write": 0.0010656438,
+      "output": 0.0042625752
+    },
+    "pi": "1.9.0",
+    "duckdb": "2.0.1-r.2",
+    "subset": "04-overlap-bash",
+    "cases": [
+      "04-overlap"
+    ],
+    "short": {
+      "requests": 7,
+      "timeout": 180,
+      "maxTokens": 4096
+    },
+    "long": {
+      "requests": 14,
+      "timeout": 360,
+      "maxTokens": 3072
+    }
+  },
+  {
+    "model": "openai/gpt-6.3-astra",
+    "effort": "high",
+    "route": "chat/completions",
+    "cap": 520,
+    "workers": 6,
+    "prices": {
+      "input": 0.00085251504,
+      "read": 4.2625752e-05,
+      "write": 0.0010656438,
+      "output": 0.0042625752
+    },
+    "pi": "1.9.0",
+    "duckdb": "2.0.1-r.2",
+    "subset": "all",
+    "cases": [
+      "01-window",
+      "04-overlap",
+      "07-quantile",
+      "09-version",
+      "12-filter-shared",
+      "14-locale",
+      "16-union",
+      "19-log-rollup",
+      "01-ledger",
+      "02-batches",
+      "03-rollup",
+      "02-leading",
+      "03-sort-events",
+      "05-zero",
+      "06-csv-cell",
+      "08-ranges",
+      "10-graph",
+      "11-format-total",
+      "13-minutes",
+      "15-route",
+      "17-inventory",
+      "18-snapshot",
+      "20-monthly"
+    ],
+    "short": {
+      "requests": 7,
+      "timeout": 180,
+      "maxTokens": 4096
+    },
+    "long": {
+      "requests": 14,
+      "timeout": 360,
+      "maxTokens": 3072
+    }
+  },
+  {
+    "model": "openai/gpt-6.3-astra",
+    "effort": "high",
+    "route": "chat/completions",
+    "cap": 90,
+    "workers": 1,
+    "prices": {
+      "input": 0.00085251504,
+      "read": 4.2625752e-05,
+      "write": 0.0010656438,
+      "output": 0.0042625752
+    },
+    "pi": "1.9.0",
+    "duckdb": "2.0.1-r.2",
+    "subset": "14-locale-bash",
+    "cases": [
+      "14-locale"
+    ],
+    "short": {
+      "requests": 7,
+      "timeout": 180,
+      "maxTokens": 4096
+    },
+    "long": {
+      "requests": 14,
+      "timeout": 360,
+      "maxTokens": 3072
+    }
+  },
+  {
+    "model": "openai/gpt-6.3-astra",
+    "effort": "high",
+    "route": "chat/completions",
+    "cap": 85,
+    "workers": 1,
+    "prices": {
+      "input": 0.00085251504,
+      "read": 4.2625752e-05,
+      "write": 0.0010656438,
+      "output": 0.0042625752
+    },
+    "pi": "1.9.0",
+    "duckdb": "2.0.1-r.2",
+    "subset": "14-locale-bash",
+    "cases": [
+      "14-locale"
+    ],
+    "short": {
+      "requests": 7,
+      "timeout": 180,
+      "maxTokens": 4096
+    },
+    "long": {
+      "requests": 14,
+      "timeout": 360,
+      "maxTokens": 3072
+    }
+  }
+]
