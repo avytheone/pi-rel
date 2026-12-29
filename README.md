@@ -1,17 +1,31 @@
 # pi-rel
 
-**One tool. One table of files. A DuckDB session that remembers the last query.**
+**One tool. One table of files. One DuckDB session across tool calls.**
 
-[Try it](#try-it) · [How it works](#how-it-works) · [Benchmark](#benchmark) · [Contributing](#contributing)
+[Why SQL?](#why-sql) · [Try it](#try-it) · [How it works](#how-it-works) · [Benchmark](#benchmark) · [Contributing](#contributing)
 
-`pi-rel` is an experimental [Pi](https://pi.dev/) extension. Instead of giving
-an agent a shell and separate tools for reading and editing files, it gives
-it one tool: `sql({ query })`. Each text file is a row in `files(path, content)`.
+`pi-rel` is an experimental [Pi](https://pi.dev/) extension. It gives a coding
+agent a single tool, `sql({ query })`, and presents the working directory as a
+DuckDB table called `files(path, content)`. Each row is a text file.
 
-The interesting part is what **doesn't have to go through the model**. An agent
-can save a snapshot, edit a set of files, and compare the result with the
-snapshot. DuckDB keeps the intermediate data; the model can ask for just the
-rows that changed.
+## Why SQL?
+
+Suppose a text replacement should change 30 files, but only 29 changed.
+**Which one did the agent miss?**
+
+The agent can [save the target rows](#how-it-works) before editing, then
+join them with the current files to find the one that stayed the same.
+DuckDB keeps both sets across tool calls. The model only needs to see one
+file path.
+
+A shell script can answer the same question. With SQL, the agent can give a
+selection a name and reuse it across calls without parsing command output.
+A reviewer can see the scope of an edit in `WHERE` and the change in `SET`.
+
+Why make SQL the **only** tool? If the agent can always fall back to a shell,
+it's hard to tell how far SQL can take it. Our [benchmark](#benchmark) asks
+whether the model can solve the same tasks with SQL, Bash or CodeMode and
+how many tokens it uses with each.
 
 ## Try it
 
@@ -52,23 +66,27 @@ also controls the tool list, isolate this one with
 Pi keeps your model and provider. The extension activates `sql` and supplies a
 short relational prompt unless you provide your own system prompt. The first
 query loads the working directory into an in-memory DuckDB database. Temporary
-objects survive tool calls within the session; file edits survive exit.
+objects survive tool calls within the session. File edits survive exit.
 
-For example, the agent can save the original contents and make an edit:
+For the text replacement above, the agent can save the matching JavaScript
+files and edit that exact set in one call.
 
 ```sql
-CREATE TEMP TABLE original AS SELECT * FROM files;
-
-UPDATE files SET content = replace(content, 'oldName', 'newName')
+CREATE TEMP TABLE targets AS
+SELECT path, content FROM files
 WHERE path LIKE '%.js' AND contains(content, 'oldName');
+
+UPDATE files
+SET content = replace(content, 'oldName', 'newName')
+WHERE path IN (SELECT path FROM targets);
 ```
 
-On the next call it can return only the changed paths, without reading the
-source back into the conversation:
+On the next call it can ask which targets are still identical to their
+originals. If every target changed, this query returns no rows.
 
 ```sql
-SELECT path FROM files f JOIN original o USING (path)
-WHERE f.content IS DISTINCT FROM o.content
+SELECT path FROM targets t JOIN files f USING (path)
+WHERE f.content = t.content
 ORDER BY path;
 ```
 
@@ -103,7 +121,9 @@ refreshes the file snapshot. Query output with `FROM stdout(1)` or
 ## Benchmark
 
 We ran **23 tasks twice** with GPT-6.3 Astra on high reasoning effort. Each
-configuration exposed one tool. Independent checks evaluated the resulting files.
+configuration exposed one tool. The SQL runs kept `CALL bash()` disabled. On the
+three multi-file tasks, the agent could run a local test script through
+`CALL run_checks()`. Independent checks evaluated the resulting files.
 
 | Tool | Passed | Model requests | Output tokens | Total cost (RUB) |
 | --- | ---: | ---: | ---: | ---: |
@@ -115,6 +135,13 @@ SQL cost **48.9% less than Bash** in these runs, despite making more requests.
 Six unusually long Bash generations explain much of the difference. Removing
 those six matched comparisons reduces the gap to **10.6%**. All three tools
 passed every task, so this experiment cannot rank their coding quality.
+
+On [`04-overlap`](bench/cases.json#L29-L37), the agent had to fix a JavaScript
+function so intervals that only touch at an endpoint count as disjoint. In
+[round one](results/traces.json#L299-L328), the agent used DuckDB to compare
+two ways of expressing the rule across **225 interval pairs**. The check
+returned one row, `{"cases":"225","mismatches":"0"}`. A separate verifier
+ran the edited JavaScript.
 
 [Read the analysis](RESULTS.md) · [Inspect the runs](results/runs.csv) · [Download the interactive report](https://github.com/avytheone/pi-rel/raw/refs/heads/main/results/Rel-Astra.html)
 
