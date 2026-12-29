@@ -23,9 +23,22 @@ selection a name and reuse it across calls without parsing command output.
 A reviewer can see the scope of an edit in `WHERE` and the change in `SET`.
 
 Why make SQL the **only** tool? If the agent can always fall back to a shell,
-it's hard to tell how far SQL can take it. Our [benchmark](#benchmark) asks
-whether the model can solve the same tasks with SQL, Bash or CodeMode and
-how many tokens it uses with each.
+it's hard to tell how far SQL can take it.
+
+### Freehand as a reference point
+
+[Freehand](https://github.com/microsoft/FreeHand) from Microsoft Research
+gives the model one `bash` tool and lets it decide what to keep in context.
+We share Freehand's preference for a single general-purpose tool. A DuckDB
+session lets us explore a related question. **What needs to enter the
+model's context in the first place?** In the example above, the agent can
+refer to all 30 originals by a single name, `targets`.
+
+Our goal is to **match or exceed Freehand's success rate at a lower cost
+per verified solution**, using fewer tokens along the way. A fair comparison
+would use the same model, tasks and independent checks. We haven't run that
+comparison yet. The Bash entry in our [benchmark](#benchmark) uses Pi's
+built-in tool.
 
 ## Try it
 
